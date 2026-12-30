@@ -1,4 +1,5 @@
 import { apiDelete, apiPatch, apiPost } from './api.js';
+import { characterWidget } from './character.js';
 import { confirmModal, escapeHtml, openModal, promptModal, toast, todayStr } from './utils.js';
 
 /* ---------- 计划书 ---------- */
@@ -83,6 +84,9 @@ export function renderPlanBooks(container, books, { onChange }) {
         if (action === 'toggle-item') {
           const nextChecked = target.dataset.checked !== '1';
           await apiPatch(`/plan-items/${id}`, { checked: nextChecked });
+          if (nextChecked) {
+            window.dispatchEvent(new CustomEvent('character:celebrate'));
+          }
           onChange({});
         } else if (action === 'edit-item') {
           const li = target.closest('.plan-item');
@@ -180,6 +184,11 @@ export function openPlanBookModal({ date, templates, onSaved }) {
     title: `新建计划书 · ${date}`,
     className: 'modal-plan',
     body: `
+      <div class="plan-modal-char">
+        <div class="plan-char-figure">${characterWidget('thinking')}</div>
+        <div class="plan-char-bubble">嗯…想一想，
+今天要完成些什么呢？</div>
+      </div>
       <div class="form-stack">
         <div class="field">
           <span class="field-label">选择模板（可选）</span>

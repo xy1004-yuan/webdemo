@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { characterSvg } from './character.js';
+import { characterWidget } from './character.js';
 import { escapeHtml } from './utils.js';
 
 export function renderLogin(container, { onSuccess, notice = '' }) {
@@ -7,7 +7,7 @@ export function renderLogin(container, { onSuccess, notice = '' }) {
     <div class="login-screen">
       <div class="login-card">
         <div class="login-head">
-          <div class="login-figure">${characterSvg()}</div>
+          <div class="login-figure">${characterWidget('standing')}</div>
           <h1 class="login-title">拾光手记</h1>
           <div class="login-sub">POCKET STUDY DIARY</div>
           <p class="login-desc">复古掌机绿 · 只属于我的学习记录站</p>

@@ -1,5 +1,5 @@
 import { apiGet, apiPut } from './api.js';
-import { characterSvg } from './character.js';
+import { characterWidget } from './character.js';
 import { focusRecordsHtml } from './components.js';
 import {
   applyPomodoroSettings,
@@ -17,12 +17,22 @@ function formatRemaining(ms) {
 }
 
 function bubbleText(snap) {
-  if (snap.phase !== 'focus') {
-    return snap.running ? '休息一下，喝口水吧。' : '休息好了就点开始，我们继续。';
+  if (snap.phase === 'long') {
+    return snap.running ? '好困呀…先睡一小会儿，醒来继续。' : '睡个短短的觉，休息好了再点开始。';
   }
-  if (snap.running) return '专心一点，我就在这里陪你。';
+  if (snap.phase === 'short') {
+    return snap.running ? '看会儿书，放松一下眼睛。' : '翻翻书休息一下，准备好了再继续。';
+  }
+  if (snap.running) return '低头写作业中…我就在桌边陪着你。';
   if (snap.isIdle) return '点开始，我们一起专注吧！';
   return '先歇口气，准备好了再继续。';
+}
+
+function poseFor(snap) {
+  if (snap.phase === 'focus') return snap.running ? 'study' : 'standing';
+  if (snap.phase === 'short') return 'reading';
+  if (snap.phase === 'long') return 'sleeping';
+  return 'standing';
 }
 
 export async function renderStudy(view, { signal }) {
@@ -49,7 +59,7 @@ export async function renderStudy(view, { signal }) {
         <span class="small muted" data-timer-total></span>
       </div>
       <div class="study-figure-row">
-        <div class="study-figure">${characterSvg()}</div>
+        <div class="study-figure" data-study-figure>${characterWidget(poseFor(snap))}</div>
         <div class="bubble" data-bubble></div>
       </div>
       <div class="timer-digits" data-timer-digits aria-live="off">00:00</div>
@@ -91,9 +101,11 @@ export async function renderStudy(view, { signal }) {
     toggle: view.querySelector('[data-action="toggle"]'),
     reset: view.querySelector('[data-action="reset"]'),
     focusList: view.querySelector('[data-focus-list]'),
+    figure: view.querySelector('[data-study-figure]'),
   };
 
   let lastKey = '';
+  let lastPose = '';
   function paint() {
     const s = getPomodoroSnapshot();
     if (!s) return;
@@ -107,6 +119,12 @@ export async function renderStudy(view, { signal }) {
     ].join('|');
     if (key === lastKey) return;
     lastKey = key;
+
+    const pose = poseFor(s);
+    if (pose !== lastPose) {
+      lastPose = pose;
+      el.figure.innerHTML = characterWidget(pose);
+    }
 
     el.digits.textContent = formatRemaining(s.remainingMs);
     const phaseText = s.phase === 'focus' ? '专注时间' : s.phase === 'short' ? '短休息' : '长休息';

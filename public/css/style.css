@@ -83,6 +83,158 @@ h1, h2, h3, h4, p {
   filter: drop-shadow(3px 3px 0 rgba(15, 56, 15, 0.35));
 }
 
+/* ---------- character poses & effects ---------- */
+
+.character-widget {
+  position: relative;
+  width: 100%;
+  line-height: 0;
+}
+
+.character-widget > .pixel-character {
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 100%;
+}
+
+.character-widget.pose-standing > .pixel-character {
+  animation: bob 2.8s steps(2) infinite;
+}
+
+.character-widget.pose-happy > .pixel-character {
+  animation: happy-hop 0.5s steps(2) infinite;
+}
+
+.character-widget.pose-thinking > .pixel-character {
+  animation: think-bob 2.2s steps(2) infinite;
+}
+
+.character-widget.pose-study > .pixel-character {
+  animation: study-bob 1.1s steps(2) infinite;
+}
+
+.character-widget.pose-reading > .pixel-character {
+  animation: read-bob 2.6s steps(2) infinite;
+}
+
+.character-widget.pose-sleeping > .pixel-character {
+  animation: sleep-breathe 2.8s steps(2) infinite;
+}
+
+@keyframes happy-hop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes think-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes study-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1px); }
+}
+
+@keyframes read-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes sleep-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.014); }
+}
+
+.pose-writing-hand {
+  animation: writing-hand 0.72s steps(1) infinite;
+}
+
+@keyframes writing-hand {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(1px, 0); }
+  50% { transform: translate(0, 1px); }
+  75% { transform: translate(-1px, 0); }
+  100% { transform: translate(0, 0); }
+}
+
+.char-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  line-height: 1;
+}
+
+/* 完成任务时冒出的红色像素爱心 */
+.pixel-heart {
+  position: absolute;
+  width: 17px;
+  height: 15px;
+  opacity: 0;
+  filter: drop-shadow(1px 1px 0 rgba(15, 56, 15, 0.35));
+}
+
+.pixel-heart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  shape-rendering: crispEdges;
+}
+
+.char-hearts .h1 { left: 0; bottom: 42%; animation: heart-float 1.5s steps(5) infinite; }
+.char-hearts .h2 { right: -2%; bottom: 34%; animation: heart-float 1.5s steps(5) 0.35s infinite; }
+.char-hearts .h3 { left: 22%; top: 10%; animation: heart-float 1.5s steps(5) 0.7s infinite; }
+.char-hearts .h4 { right: 22%; top: 2%; animation: heart-float 1.5s steps(5) 0.95s infinite; }
+.char-hearts .h5 { left: 8%; top: 30%; animation: heart-float 1.5s steps(5) 0.2s infinite; }
+
+@keyframes heart-float {
+  0% { transform: translateY(8px) scale(0.6); opacity: 0; }
+  20% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translateY(-32px) scale(1.15); opacity: 0; }
+}
+
+/* 思考时的像素小气泡 */
+.char-thoughts i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: var(--panel-bright);
+  border: 2px solid var(--ink);
+  opacity: 0;
+}
+
+.char-thoughts i:nth-child(1) { right: 14%; top: 12%; animation: thought-pop 1.9s steps(2) infinite; }
+.char-thoughts i:nth-child(2) { right: 6%; top: 4%; width: 9px; height: 9px; animation: thought-pop 1.9s steps(2) 0.3s infinite; }
+.char-thoughts i:nth-child(3) { right: -3%; top: -6%; width: 11px; height: 11px; animation: thought-pop 1.9s steps(2) 0.6s infinite; }
+
+@keyframes thought-pop {
+  0% { transform: translateY(5px) scale(0.6); opacity: 0; }
+  25% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translateY(-8px) scale(1); opacity: 0; }
+}
+
+/* 睡觉时飘起的 Zzz */
+.char-zzz span {
+  position: absolute;
+  font-family: var(--font-num);
+  color: var(--panel-bright);
+  text-shadow: 2px 2px 0 var(--ink);
+  opacity: 0;
+}
+
+.char-zzz span:nth-child(1) { font-size: 13px; right: 2%; top: 16%; animation: zzz-float 2.4s steps(4) infinite; }
+.char-zzz span:nth-child(2) { font-size: 10px; right: 16%; top: 8%; animation: zzz-float 2.4s steps(4) 0.6s infinite; }
+.char-zzz span:nth-child(3) { font-size: 16px; right: -6%; top: 0%; animation: zzz-float 2.4s steps(4) 1.2s infinite; }
+
+@keyframes zzz-float {
+  0% { transform: translate(0, 5px) scale(0.8); opacity: 0; }
+  25% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(9px, -20px) scale(1.1); opacity: 0; }
+}
+
 /* ---------- shell ---------- */
 
 .app-shell {
@@ -601,7 +753,7 @@ h1, h2, h3, h4, p {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  overflow: hidden;
+  overflow: visible;
   position: relative;
 }
 
@@ -1088,7 +1240,8 @@ h1, h2, h3, h4, p {
   background: var(--green);
   border: 3px solid var(--ink);
   box-shadow: 3px 3px 0 var(--green-dark);
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
 }
 
 .bubble {
@@ -1765,6 +1918,80 @@ h1, h2, h3, h4, p {
 
   .countdown-item {
     flex-wrap: nowrap;
+  }
+}
+
+
+/* ---------- plan modal character ---------- */
+
+.plan-modal-char {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--green-dark);
+  padding: 8px 10px;
+  margin-bottom: 12px;
+}
+
+.plan-char-figure {
+  flex: none;
+  width: 78px;
+  padding: 6px 6px 0;
+  background: var(--green);
+  border: 2px solid var(--ink);
+  overflow: visible;
+  position: relative;
+}
+
+.plan-char-bubble {
+  flex: 1;
+  min-width: 0;
+  background: var(--panel-bright);
+  border: 2px solid var(--ink);
+  padding: 7px 10px;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+/* 我的页面勾选完成时的角色庆祝弹层 */
+.celebrate-pop {
+  position: fixed;
+  right: max(18px, calc((100vw - 1024px) / 2 + 18px));
+  bottom: 96px;
+  width: 108px;
+  padding: 6px 6px 0;
+  background: var(--green);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--green-dark);
+  z-index: 60;
+  pointer-events: none;
+  animation: celebrate-pop 2.8s steps(6) both;
+}
+
+@keyframes celebrate-pop {
+  0% { transform: translateY(16px) scale(0.7); opacity: 0; }
+  10% { transform: translateY(0) scale(1); opacity: 1; }
+  82% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-12px); opacity: 0; }
+}
+
+@media (max-width: 640px) {
+  .plan-char-figure {
+    width: 64px;
+  }
+
+  .plan-char-bubble {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+
+  .celebrate-pop {
+    right: 10px;
+    bottom: 84px;
+    width: 92px;
   }
 }
 

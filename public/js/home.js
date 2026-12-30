@@ -1,5 +1,5 @@
 import { apiGet } from './api.js';
-import { characterSvg } from './character.js';
+import { characterWidget } from './character.js';
 import {
   countdownItemHtml,
   deleteCountdown,
@@ -25,6 +25,24 @@ function greeting() {
 }
 
 export async function renderHome(view, { signal, templates }) {
+  let celebrateUntil = 0;
+  let celebrateTimer = null;
+
+  function setHeroPose(pose) {
+    const frame = view.querySelector('[data-home-character]');
+    if (frame) frame.innerHTML = characterWidget(pose);
+  }
+
+  function playCelebrate() {
+    celebrateUntil = Date.now() + 2800;
+    setHeroPose('happy');
+    clearTimeout(celebrateTimer);
+    celebrateTimer = setTimeout(() => {
+      celebrateUntil = 0;
+      setHeroPose('standing');
+    }, 2800);
+  }
+
   async function load() {
     const today = todayStr();
     const [day, cdData] = await Promise.all([apiGet(`/day?date=${today}`), apiGet('/countdowns')]);
@@ -43,6 +61,7 @@ export async function renderHome(view, { signal, templates }) {
     const percent = total > 0 ? Math.round((done / total) * 100) : 0;
     const diary = day.diary;
     const totalMinutes = day.focusRecords.reduce((sum, r) => sum + r.durationMinutes, 0);
+    const heroPose = Date.now() < celebrateUntil ? 'happy' : 'standing';
 
     const diaryHtml = diary
       ? `
@@ -63,7 +82,7 @@ export async function renderHome(view, { signal, templates }) {
 
     view.innerHTML = `
       <section class="pixel-card hero-card">
-        <div class="character-frame">${characterSvg()}</div>
+        <div class="character-frame" data-home-character>${characterWidget(heroPose)}</div>
         <div class="hero-info">
           <div>
             <div class="hero-date">${formatDateCN(today, true)}</div>
@@ -175,6 +194,14 @@ export async function renderHome(view, { signal, templates }) {
       if (!signal.aborted) toast(err.message, 'error');
     });
   }
+
+  window.addEventListener(
+    'character:celebrate',
+    () => {
+      playCelebrate();
+    },
+    { signal },
+  );
 
   window.addEventListener(
     'pomodoro:recorded',

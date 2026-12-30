@@ -1,4 +1,5 @@
 import { apiGet } from './api.js';
+import { characterWidget } from './character.js';
 import {
   deleteCountdown,
   deleteDiary,
@@ -406,6 +407,23 @@ export async function renderMe(view, { signal, templates }) {
       });
     });
   }
+
+  function showCelebratePop() {
+    document.querySelectorAll('.celebrate-pop').forEach((node) => node.remove());
+    const pop = document.createElement('div');
+    pop.className = 'celebrate-pop';
+    pop.innerHTML = characterWidget('happy');
+    document.body.appendChild(pop);
+    setTimeout(() => pop.remove(), 2800);
+  }
+
+  window.addEventListener(
+    'character:celebrate',
+    () => {
+      showCelebratePop();
+    },
+    { signal },
+  );
 
   window.addEventListener(
     'pomodoro:recorded',
