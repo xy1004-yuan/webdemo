@@ -3,6 +3,7 @@ import path from 'node:path';
 import mysql from 'mysql2/promise';
 import { config, rootDir } from '../src/config.js';
 import { hashPassword } from '../src/auth.js';
+import { todayStr } from '../src/time.js';
 
 function fail(message) {
   console.error(`[db:init] ${message}`);
@@ -44,10 +45,13 @@ async function main() {
       console.log('[db:init] 如需修改密码：npm run account:reset-password -- <新密码>');
     } else {
       const hash = await hashPassword(password);
-      await conn.query('INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)', [
-        username,
-        hash,
+      await conn.query(
+        'INSERT INTO users (username, password_hash, created_at, coin_start_date) VALUES (?, ?, ?, ?)',
+        [username, hash, Date.now(), todayStr()],
+      );
+      await conn.query('INSERT IGNORE INTO user_looks (user_id, updated_at) SELECT id, ? FROM users WHERE username = ?', [
         Date.now(),
+        username,
       ]);
       console.log(`[db:init] 数据库和表已创建，管理员账号 "${username}" 已创建。`);
     }

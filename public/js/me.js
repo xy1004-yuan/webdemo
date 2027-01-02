@@ -1,5 +1,6 @@
 import { apiGet } from './api.js';
 import { characterWidget } from './character.js';
+import { getLook } from './userState.js';
 import {
   deleteCountdown,
   deleteDiary,
@@ -207,7 +208,11 @@ export async function renderMe(view, { signal, templates }) {
         }
 
         <div class="day-create-row">
-          <button type="button" class="pixel-btn pixel-btn-sm" data-action="new-day-plan">＋ 为这一天新建计划书</button>
+          ${
+            state.selected >= TODAY
+              ? '<button type="button" class="pixel-btn pixel-btn-sm" data-action="new-day-plan">＋ 为这一天新建计划书</button>'
+              : ''
+          }
           ${
             day.canWriteDiary
               ? '<button type="button" class="pixel-btn pixel-btn-sm pixel-btn-secondary" data-action="write-day-diary">写今日日记</button>'
@@ -234,6 +239,17 @@ export async function renderMe(view, { signal, templates }) {
     if (state.expanded === 'diary' && !day.diary) state.expanded = null;
 
     view.innerHTML = `
+      <section class="pixel-card dressup-entry">
+        <div class="dressup-figure">${characterWidget('standing', getLook())}</div>
+        <div class="dressup-info">
+          <h2 class="card-title">我的小人</h2>
+          <p class="small muted" style="margin-top:4px;">赚取金币解锁新发型、服装和配饰，给小人换个造型吧。</p>
+          <div class="action-row" style="margin-top:8px;">
+            <a class="pixel-btn pixel-btn-sm" href="#/dressup">给小人换装 →</a>
+          </div>
+        </div>
+      </section>
+
       <section class="pixel-card">
         <div class="card-head">
           <h2 class="card-title">学习统计</h2>
@@ -284,6 +300,7 @@ export async function renderMe(view, { signal, templates }) {
     const planContainer = view.querySelector('#me-planbooks');
     if (planContainer) {
       renderPlanBooks(planContainer, day.planBooks, {
+        date: state.selected,
         onChange: (changeOpts) => {
           state.expanded = 'plans';
           safeRender(changeOpts);
@@ -343,17 +360,20 @@ export async function renderMe(view, { signal, templates }) {
       });
     });
 
-    // 新建计划书
-    view.querySelector('[data-action="new-day-plan"]').addEventListener('click', () => {
-      openPlanBookModal({
-        date: state.selected,
-        templates,
-        onSaved: () => {
-          state.expanded = 'plans';
-          safeRender();
-        },
+    // 新建计划书（过去日期不提供入口）
+    const newPlanBtn = view.querySelector('[data-action="new-day-plan"]');
+    if (newPlanBtn) {
+      newPlanBtn.addEventListener('click', () => {
+        openPlanBookModal({
+          date: state.selected,
+          templates,
+          onSaved: () => {
+            state.expanded = 'plans';
+            safeRender();
+          },
+        });
       });
-    });
+    }
 
     // 写今日日记（只在今天且没有日记时出现）
     const writeBtn = view.querySelector('[data-action="write-day-diary"]');
@@ -407,23 +427,6 @@ export async function renderMe(view, { signal, templates }) {
       });
     });
   }
-
-  function showCelebratePop() {
-    document.querySelectorAll('.celebrate-pop').forEach((node) => node.remove());
-    const pop = document.createElement('div');
-    pop.className = 'celebrate-pop';
-    pop.innerHTML = characterWidget('happy');
-    document.body.appendChild(pop);
-    setTimeout(() => pop.remove(), 2800);
-  }
-
-  window.addEventListener(
-    'character:celebrate',
-    () => {
-      showCelebratePop();
-    },
-    { signal },
-  );
 
   window.addEventListener(
     'pomodoro:recorded',

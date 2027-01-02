@@ -58,7 +58,7 @@ export function renderLogin(container, { onSuccess, notice = '' }) {
         body: { username, password },
         silent401: true,
       });
-      onSuccess(res.user);
+      onSuccess(res);
     } catch (err) {
       showError(err.message || '登录失败');
       submitBtn.disabled = false;

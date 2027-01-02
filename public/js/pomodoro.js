@@ -1,5 +1,6 @@
 import { apiPost } from './api.js';
 import { toast } from './utils.js';
+import { applyCoinResult } from './userState.js';
 
 const STORAGE_PREFIX = 'shiguang.pomodoro.v1.';
 const SESSION_MARK = 'shiguang.pomodoro.tab';
@@ -138,14 +139,17 @@ async function handleComplete() {
     state.remainingMs = durationMs(nextPhase, state.settings);
     save();
     emit('complete', { completedPhase: 'focus', nextPhase, shouldRecord: true });
-    toast('专注完成！休息一下吧', 'info');
     try {
       const res = await apiPost('/focus-records', {
         startedAt: Math.round(startedAt),
         endedAt: Math.round(completedAt),
         durationMinutes,
       });
-      emit('recorded', { record: res.record });
+      applyCoinResult(res);
+      const reward = typeof res.coinDelta === 'number' ? res.coinDelta : 2;
+      toast(`专注完成！+${reward} 金币`, 'info');
+      emit('recorded', { record: res.record, coins: res.coins, coinDelta: reward });
+      window.dispatchEvent(new CustomEvent('character:celebrate', { detail: { source: 'focus', message: `专注完成 +${reward} 金币` } }));
     } catch (err) {
       toast(`专注记录保存失败：${err.message}`, 'error', 4000);
     }
@@ -177,21 +181,29 @@ export function initPomodoro(userId, settings) {
   state.settings = normalizeSettings(settings);
 
   const isReload = sessionStorage.getItem(SESSION_MARK) === '1';
-  if (state.running) {
-    if (isReload) {
-      // 刷新后继续按结束时间戳计时
-      if ((state.endAt || 0) - Date.now() <= 0) {
-        tick();
-      }
-    } else {
-      // 关闭网页后重新打开：停止计时并放弃当前未完成的一段
+  let abandonedOnClose = false;
+  if (isReload) {
+    // 刷新后继续按结束时间戳计时
+    if (state.running && (state.endAt || 0) - Date.now() <= 0) tick();
+  } else {
+    const lostFocus = state.phase === 'focus' && (state.running || state.startedAt !== null);
+    if (lostFocus) {
+      // 关闭网页时有一段专注没有完成，稍后由外层扣除金币
+      abandonedOnClose = true;
+      state.running = false;
+      state.endAt = null;
+      state.startedAt = null;
+      state.segmentMinutes = null;
+      state.remainingMs = durationMs('focus', state.settings);
+    } else if (state.running) {
+      // 关闭网页时休息段停止并重置，不扣金币
       state.running = false;
       state.endAt = null;
       state.startedAt = null;
       state.remainingMs = durationMs(state.phase, state.settings);
+    } else if (state.startedAt === null && state.remainingMs > durationMs(state.phase, state.settings)) {
+      state.remainingMs = durationMs(state.phase, state.settings);
     }
-  } else if (state.startedAt === null && state.remainingMs > durationMs(state.phase, state.settings)) {
-    state.remainingMs = durationMs(state.phase, state.settings);
   }
 
   sessionStorage.setItem(SESSION_MARK, '1');
@@ -199,6 +211,7 @@ export function initPomodoro(userId, settings) {
   bindVisibility();
   timerId = setInterval(tick, 250);
   emit('update');
+  return { abandonedOnClose };
 }
 
 export function clearPomodoro({ keepStorage = false, keepSessionMark = false } = {}) {
@@ -265,11 +278,12 @@ export function togglePomodoro() {
 }
 
 export function resetPomodoro() {
-  if (!state) return;
+  if (!state) return false;
   if (state.running && (state.endAt || 0) - Date.now() <= 0) {
     handleComplete();
-    return;
+    return false;
   }
+  const abandoned = state.phase === 'focus' && (state.running || state.startedAt !== null);
   state.running = false;
   state.endAt = null;
   state.startedAt = null;
@@ -277,6 +291,7 @@ export function resetPomodoro() {
   state.remainingMs = durationMs(state.phase, state.settings);
   save();
   emit('update');
+  return abandoned;
 }
 
 export function applyPomodoroSettings(settings) {

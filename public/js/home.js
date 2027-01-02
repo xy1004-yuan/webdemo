@@ -1,5 +1,6 @@
 import { apiGet } from './api.js';
 import { characterWidget } from './character.js';
+import { getLook } from './userState.js';
 import {
   countdownItemHtml,
   deleteCountdown,
@@ -27,10 +28,11 @@ function greeting() {
 export async function renderHome(view, { signal, templates }) {
   let celebrateUntil = 0;
   let celebrateTimer = null;
+  let sadTimer = null;
 
   function setHeroPose(pose) {
     const frame = view.querySelector('[data-home-character]');
-    if (frame) frame.innerHTML = characterWidget(pose);
+    if (frame) frame.innerHTML = characterWidget(pose, getLook());
   }
 
   function playCelebrate() {
@@ -39,8 +41,16 @@ export async function renderHome(view, { signal, templates }) {
     clearTimeout(celebrateTimer);
     celebrateTimer = setTimeout(() => {
       celebrateUntil = 0;
-      setHeroPose('standing');
+      setHeroPose(Date.now() < celebrateUntil ? 'happy' : 'standing');
     }, 2800);
+  }
+
+  function playSad() {
+    setHeroPose('sad');
+    clearTimeout(sadTimer);
+    sadTimer = setTimeout(() => {
+      setHeroPose(Date.now() < celebrateUntil ? 'happy' : 'standing');
+    }, 3000);
   }
 
   async function load() {
@@ -82,7 +92,7 @@ export async function renderHome(view, { signal, templates }) {
 
     view.innerHTML = `
       <section class="pixel-card hero-card">
-        <div class="character-frame" data-home-character>${characterWidget(heroPose)}</div>
+        <div class="character-frame" data-home-character>${characterWidget(heroPose, getLook())}</div>
         <div class="hero-info">
           <div>
             <div class="hero-date">${formatDateCN(today, true)}</div>
@@ -199,6 +209,14 @@ export async function renderHome(view, { signal, templates }) {
     'character:celebrate',
     () => {
       playCelebrate();
+    },
+    { signal },
+  );
+
+  window.addEventListener(
+    'character:sad',
+    () => {
+      playSad();
     },
     { signal },
   );

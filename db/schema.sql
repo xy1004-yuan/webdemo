@@ -3,6 +3,8 @@ CREATE TABLE IF NOT EXISTS users (
   username VARCHAR(64) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
   created_at BIGINT NOT NULL,
+  coins INT NOT NULL DEFAULT 0,
+  coin_start_date DATE NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_users_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -87,4 +89,37 @@ CREATE TABLE IF NOT EXISTS focus_records (
   PRIMARY KEY (id),
   KEY idx_focus_user_date (user_id, study_date),
   CONSTRAINT fk_focus_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS daily_settlements (
+  user_id INT UNSIGNED NOT NULL,
+  settle_date DATE NOT NULL,
+  total_items INT NOT NULL DEFAULT 0,
+  completed_items INT NOT NULL DEFAULT 0,
+  unfinished_items INT NOT NULL DEFAULT 0,
+  coin_delta INT NOT NULL DEFAULT 0,
+  settled_at BIGINT NOT NULL,
+  PRIMARY KEY (user_id, settle_date),
+  CONSTRAINT fk_daily_settlements_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_items (
+  user_id INT UNSIGNED NOT NULL,
+  item_id VARCHAR(40) NOT NULL,
+  acquired_at BIGINT NOT NULL,
+  PRIMARY KEY (user_id, item_id),
+  CONSTRAINT fk_user_items_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_looks (
+  user_id INT UNSIGNED NOT NULL,
+  hair VARCHAR(40) NOT NULL DEFAULT 'ponytail',
+  outfit VARCHAR(40) NOT NULL DEFAULT 'labcoat',
+  hat VARCHAR(40) NULL,
+  glasses VARCHAR(40) NULL,
+  handheld VARCHAR(40) NULL,
+  bag VARCHAR(40) NULL,
+  updated_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_user_looks_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

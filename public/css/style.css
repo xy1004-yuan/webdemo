@@ -92,6 +92,8 @@ h1, h2, h3, h4, p {
 }
 
 .character-widget > .pixel-character {
+  position: relative;
+  z-index: 2;
   width: 100%;
   height: auto;
   transform-origin: 50% 100%;
@@ -103,6 +105,15 @@ h1, h2, h3, h4, p {
 
 .character-widget.pose-happy > .pixel-character {
   animation: happy-hop 0.5s steps(2) infinite;
+}
+
+.character-widget.pose-sad > .pixel-character {
+  animation: sad-sway 2.4s steps(2) infinite;
+}
+
+@keyframes sad-sway {
+  0%, 100% { transform: translateY(1px); }
+  50% { transform: translateY(3px); }
 }
 
 .character-widget.pose-thinking > .pixel-character {
@@ -163,6 +174,74 @@ h1, h2, h3, h4, p {
   inset: 0;
   pointer-events: none;
   line-height: 1;
+  z-index: 3;
+}
+
+/* 庆祝时在角色背后闪烁的像素星星 */
+.char-stars {
+  z-index: 1;
+}
+
+.pixel-star {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+
+.pixel-star svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  shape-rendering: crispEdges;
+}
+
+.char-stars .s1 { left: 8%; top: 12%; animation: star-twinkle 1.3s steps(3) infinite; }
+.char-stars .s2 { right: 4%; top: 22%; width: 18px; height: 18px; animation: star-twinkle 1.3s steps(3) 0.25s infinite; }
+.char-stars .s3 { left: 24%; bottom: 24%; width: 12px; height: 12px; animation: star-twinkle 1.3s steps(3) 0.5s infinite; }
+.char-stars .s4 { right: 18%; bottom: 12%; animation: star-twinkle 1.3s steps(3) 0.75s infinite; }
+.char-stars .s5 { left: 46%; top: 2%; width: 11px; height: 11px; animation: star-twinkle 1.3s steps(3) 0.1s infinite; }
+
+@keyframes star-twinkle {
+  0% { opacity: 0; transform: scale(0.5); }
+  30% { opacity: 1; transform: scale(1); }
+  65% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 0; transform: scale(0.7); }
+}
+
+/* 伤心时头顶的小乌云和雨滴 */
+.char-rain .rain-cloud {
+  position: absolute;
+  left: 6%;
+  top: 1%;
+  width: 38px;
+  height: 21px;
+}
+
+.rain-cloud svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  shape-rendering: crispEdges;
+}
+
+.char-rain .drop {
+  position: absolute;
+  width: 3px;
+  height: 6px;
+  background: #79b8d9;
+  border: 1px solid #2f5f7a;
+  opacity: 0;
+}
+
+.char-rain .d1 { left: 20%; top: 26%; animation: drop-fall 1.1s steps(4) infinite; }
+.char-rain .d2 { left: 42%; top: 23%; animation: drop-fall 1.1s steps(4) 0.3s infinite; }
+.char-rain .d3 { left: 64%; top: 27%; animation: drop-fall 1.1s steps(4) 0.6s infinite; }
+
+@keyframes drop-fall {
+  0% { transform: translateY(-4px); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(18px); opacity: 0; }
 }
 
 /* 完成任务时冒出的红色像素爱心 */
@@ -1999,5 +2078,344 @@ h1, h2, h3, h4, p {
   * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ---------- coins / reactions / locks / dressup ---------- */
+
+.coin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--green-dark);
+  padding: 1px 7px 1px 4px;
+  font-family: var(--font-num);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.coin-badge .coin-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.coin-badge strong {
+  font-weight: 400;
+}
+
+.reaction-pop {
+  position: fixed;
+  right: max(18px, calc((100vw - 1024px) / 2 + 18px));
+  bottom: 94px;
+  width: 176px;
+  padding: 7px 7px 8px;
+  background: var(--green);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--green-dark);
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  animation: reaction-pop 3s steps(6) both;
+}
+
+.reaction-figure {
+  width: 92px;
+}
+
+.reaction-text {
+  width: 100%;
+  background: var(--panel-bright);
+  border: 2px solid var(--ink);
+  padding: 4px 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+.reaction-pop.reaction-sad {
+  background: #93a35b;
+}
+
+@keyframes reaction-pop {
+  0% { transform: translateY(16px) scale(0.7); opacity: 0; }
+  10% { transform: translateY(0) scale(1); opacity: 1; }
+  84% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-12px); opacity: 0; }
+}
+
+.plan-book-lock {
+  font-size: 11px;
+  border: 2px solid var(--ink);
+  padding: 1px 5px;
+  background: var(--ink);
+  color: var(--light-text);
+  white-space: nowrap;
+}
+
+.plan-book-lock.future {
+  background: var(--panel);
+  color: var(--text-soft);
+  border-color: var(--green-dark);
+}
+
+.plan-book.locked {
+  background: #9ebf3e;
+}
+
+.plan-book.locked .plan-item-text {
+  cursor: default;
+}
+
+.check-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.75;
+  box-shadow: none;
+}
+
+.plan-item-actions {
+  display: flex;
+  gap: 4px;
+}
+
+/* 我的-换装入口 */
+.dressup-entry {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.dressup-figure {
+  width: 96px;
+  flex: none;
+  background: var(--green);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--green-dark);
+  padding: 6px 6px 0;
+  overflow: visible;
+  position: relative;
+}
+
+.dressup-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.dressup-info .card-title {
+  margin-bottom: 0;
+}
+
+/* 换装页面 */
+.dressup-layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 16px;
+}
+
+.dressup-stage {
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--green-dark);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  align-self: start;
+}
+
+.dressup-preview-frame {
+  width: 176px;
+  padding: 12px 12px 0;
+  background: var(--green);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--green-dark);
+  overflow: visible;
+  position: relative;
+}
+
+.dressup-coin-line {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dressup-coin-line strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.coin-mini {
+  width: 14px;
+  height: 14px;
+  display: inline-block;
+  vertical-align: -1px;
+}
+
+.dressup-current,
+.dressup-tryon {
+  font-size: 13px;
+  text-align: center;
+}
+
+.dressup-panel {
+  min-width: 0;
+}
+
+.shop-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.shop-tabs .pixel-btn.active {
+  background: var(--ink);
+  color: var(--light-text);
+  box-shadow: 2px 2px 0 var(--green-dark);
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+
+.shop-item {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  background: var(--screen);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--green-dark);
+  padding: 8px 9px;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+  min-height: 96px;
+}
+
+.shop-item:hover {
+  background: var(--panel-bright);
+}
+
+.shop-item.equipped {
+  background: var(--panel);
+  border-width: 3px;
+  box-shadow: 3px 3px 0 var(--ink);
+  padding: 7px 8px;
+}
+
+.shop-item.previewing {
+  background: #f6fcd4;
+  border-style: dashed;
+}
+
+.shop-item.unowned .shop-item-name {
+  color: var(--text-soft);
+}
+
+.shop-item-name {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.shop-item-desc {
+  font-size: 11px;
+  color: var(--text-soft);
+  line-height: 1.4;
+  flex: 1;
+}
+
+.shop-status-equipped {
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--ink);
+  color: var(--light-text);
+  padding: 1px 5px;
+}
+
+.shop-status-owned {
+  font-size: 11px;
+  color: var(--green-dark);
+  font-weight: 700;
+}
+
+.shop-price {
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+  color: #7a5a00;
+}
+
+.shop-item-none {
+  background: var(--panel);
+}
+
+.dressup-tip {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-soft);
+  line-height: 1.8;
+  background: var(--panel);
+  border: 2px dashed var(--green-dark);
+  padding: 8px 10px;
+}
+
+@media (max-width: 640px) {
+  .dressup-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .shop-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .topbar-user {
+    display: none;
+  }
+
+  .reaction-pop {
+    right: 10px;
+    bottom: 84px;
+    width: 150px;
+  }
+
+  .reaction-figure {
+    width: 76px;
+  }
+
+  .dressup-entry {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-sub {
+    display: none;
+  }
+
+  .brand-title {
+    font-size: 17px;
   }
 }

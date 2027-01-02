@@ -1,8 +1,12 @@
 import { Router } from 'express';
-import { query } from '../db.js';
+import { query, withTransaction } from '../db.js';
 import { requireAuth } from '../auth.js';
 import { cleanDate, cleanInt, HttpError } from '../validators.js';
 import { dateInTz, formatTimeInTz } from '../time.js';
+import { addCoinsInTx, settlePendingDays } from '../economy.js';
+
+export const FOCUS_REWARD = 2;
+export const FOCUS_ABANDON_PENALTY = -1;
 
 export const focusRouter = Router();
 focusRouter.use(requireAuth);
@@ -52,14 +56,19 @@ focusRouter.post('/focus-records', async (req, res) => {
 
   const now = Date.now();
   const studyDate = dateInTz(new Date(endedAt));
-  const result = await query(
-    `INSERT INTO focus_records (user_id, study_date, started_at, ended_at, duration_minutes, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [userId, studyDate, Math.round(startedAt), endedAt, durationMinutes, now],
-  );
+  await settlePendingDays(userId);
+  const result = await withTransaction(async (conn) => {
+    const [insert] = await conn.query(
+      `INSERT INTO focus_records (user_id, study_date, started_at, ended_at, duration_minutes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [userId, studyDate, Math.round(startedAt), endedAt, durationMinutes, now],
+    );
+    const coins = await addCoinsInTx(conn, userId, FOCUS_REWARD);
+    return { id: insert.insertId, coins };
+  });
   res.status(201).json({
     record: {
-      id: result.insertId,
+      id: result.id,
       date: studyDate,
       startedAt: Math.round(startedAt),
       endedAt,
@@ -67,5 +76,17 @@ focusRouter.post('/focus-records', async (req, res) => {
       startTime: formatTimeInTz(Math.round(startedAt)),
       endTime: formatTimeInTz(endedAt),
     },
+    coins: result.coins,
+    coinDelta: FOCUS_REWARD,
   });
+});
+
+focusRouter.post('/focus/abandon', async (req, res) => {
+  const userId = req.user.id;
+  await settlePendingDays(userId);
+  const result = await withTransaction(async (conn) => {
+    const coins = await addCoinsInTx(conn, userId, FOCUS_ABANDON_PENALTY);
+    return { coins, coinDelta: FOCUS_ABANDON_PENALTY };
+  });
+  res.json(result);
 });

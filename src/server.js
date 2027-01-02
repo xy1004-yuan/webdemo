@@ -12,6 +12,8 @@ import { countdownsRouter } from './routes/countdowns.js';
 import { focusRouter } from './routes/focus.js';
 import { settingsRouter } from './routes/settings.js';
 import { calendarRouter } from './routes/calendar.js';
+import { shopRouter } from './routes/shop.js';
+import { migrate } from './migrate.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -39,6 +41,7 @@ api.use(countdownsRouter);
 api.use(focusRouter);
 api.use(settingsRouter);
 api.use(calendarRouter);
+api.use(shopRouter);
 api.use((req, res) => res.status(404).json({ error: '接口不存在' }));
 app.use('/api', api);
 
@@ -60,6 +63,7 @@ app.use((err, req, res, next) => {
 async function start() {
   try {
     await pool.query('SELECT 1');
+    await migrate();
   } catch (err) {
     console.error('无法连接 MySQL，请检查 .env 配置并先运行 npm run db:init');
     console.error(err.message);

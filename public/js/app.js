@@ -1,9 +1,12 @@
-import { api, apiGet } from './api.js';
+import { api, apiGet, apiPost } from './api.js';
 import { renderLogin } from './login.js';
 import { renderHome } from './home.js';
 import { renderMe } from './me.js';
 import { renderStudy, renderStudySettings } from './study.js';
+import { renderDressup } from './dressup.js';
 import { clearPomodoro, initPomodoro } from './pomodoro.js';
+import { applyCoinResult, getCoins, initUserState } from './userState.js';
+import { showCelebrate, showSad } from './reactions.js';
 import { escapeHtml } from './utils.js';
 
 const screen = document.getElementById('screen');
@@ -40,11 +43,28 @@ const ICONS = {
   </svg>`,
 };
 
+const COIN_ICON = `<svg class="coin-icon" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+  <rect x="2" y="0" width="4" height="1" fill="#1c2230"/>
+  <rect x="1" y="1" width="6" height="1" fill="#f2d36b"/>
+  <rect x="0" y="2" width="8" height="4" fill="#f2d36b"/>
+  <rect x="1" y="6" width="6" height="1" fill="#e0b23a"/>
+  <rect x="2" y="7" width="4" height="1" fill="#1c2230"/>
+  <rect x="1" y="1" width="1" height="1" fill="#1c2230"/>
+  <rect x="6" y="1" width="1" height="1" fill="#1c2230"/>
+  <rect x="0" y="2" width="1" height="4" fill="#1c2230"/>
+  <rect x="7" y="2" width="1" height="4" fill="#1c2230"/>
+  <rect x="1" y="6" width="1" height="1" fill="#1c2230"/>
+  <rect x="6" y="6" width="1" height="1" fill="#1c2230"/>
+  <rect x="2" y="2" width="1" height="1" fill="#fff6c2"/>
+  <rect x="3" y="4" width="2" height="1" fill="#b98a22"/>
+</svg>`;
+
 const ROUTES = {
   '#/home': { nav: 'home', render: (view, ctx) => renderHome(view, ctx) },
   '#/study': { nav: 'study', render: (view, ctx) => renderStudy(view, ctx) },
   '#/study/settings': { nav: 'study', render: (view, ctx) => renderStudySettings(view, ctx) },
   '#/me': { nav: 'me', render: (view, ctx) => renderMe(view, ctx) },
+  '#/dressup': { nav: 'me', render: (view, ctx) => renderDressup(view, ctx) },
 };
 
 function shellHtml() {
@@ -58,6 +78,7 @@ function shellHtml() {
         </div>
       </div>
       <div class="topbar-right">
+        <span class="coin-badge" title="金币余额">${COIN_ICON}<strong data-coin-balance>${getCoins()}</strong></span>
         <span class="topbar-user" title="当前账号">${escapeHtml(state.user.username)}</span>
         <button type="button" class="pixel-btn pixel-btn-sm pixel-btn-secondary" data-action="logout">退出</button>
       </div>
@@ -122,21 +143,77 @@ function renderShell() {
   if (logoutBtn) logoutBtn.addEventListener('click', logout);
 }
 
-async function enterApp(user) {
+function penaltyMessage(settlement) {
+  if (!settlement || !settlement.totalPenalty) return '';
+  const unfinished = (settlement.settledDays || []).reduce(
+    (sum, day) => sum + Number(day.unfinished || 0),
+    0,
+  );
+  if (!unfinished) return '';
+  return `有 ${unfinished} 项计划没在当天完成，扣了 ${unfinished} 枚金币`;
+}
+
+async function showStartupFeedback(settlement, abandonedOnClose) {
+  const messages = [];
+  const penalty = penaltyMessage(settlement);
+  if (penalty) {
+    applyCoinResult(settlement);
+    messages.push(penalty);
+  }
+  if (abandonedOnClose) {
+    try {
+      const res = await apiPost('/focus/abandon', {});
+      applyCoinResult(res);
+      messages.push('有一段专注没有完成，扣了 1 枚金币');
+    } catch {
+      /* 忽略网络错误 */
+    }
+  }
+  if (messages.length > 0) {
+    setTimeout(() => showSad(messages.join('\n')), 350);
+    window.dispatchEvent(new CustomEvent('character:sad'));
+  }
+}
+
+let settlementChecking = false;
+async function checkPendingSettlement() {
+  if (!state.user || settlementChecking) return;
+  settlementChecking = true;
+  try {
+    const res = await apiGet('/settlement');
+    if (res && typeof res.coins === 'number') applyCoinResult(res);
+    const penalty = penaltyMessage(res);
+    if (penalty) {
+      showSad(penalty);
+      window.dispatchEvent(new CustomEvent('character:sad'));
+      await handleRoute();
+    }
+  } catch {
+    /* 忽略网络错误 */
+  } finally {
+    settlementChecking = false;
+  }
+}
+
+async function enterApp(user, settlement = null) {
   state.user = user;
+  initUserState(user);
+  let abandonedOnClose = false;
   try {
     const [settingsRes, templatesRes] = await Promise.all([apiGet('/settings'), apiGet('/templates')]);
     state.templates = templatesRes.templates || [];
-    initPomodoro(user.id, settingsRes.settings);
+    const result = initPomodoro(user.id, settingsRes.settings);
+    abandonedOnClose = Boolean(result?.abandonedOnClose);
   } catch (err) {
     if (err.status === 401) return; // auth:expired 会切回登录页
     state.templates = [];
-    initPomodoro(user.id, {
+    const result = initPomodoro(user.id, {
       focusMinutes: 25,
       shortBreakMinutes: 5,
       longBreakMinutes: 15,
       cyclesBeforeLongBreak: 4,
     });
+    abandonedOnClose = Boolean(result?.abandonedOnClose);
   }
   renderShell();
   if (ROUTES[location.hash]) {
@@ -144,14 +221,15 @@ async function enterApp(user) {
   } else {
     location.hash = '#/home';
   }
+  await showStartupFeedback(settlement, abandonedOnClose);
 }
 
 function showLogin(notice = '') {
   abortRoute();
   renderLogin(screen, {
     notice,
-    onSuccess: (user) => {
-      enterApp(user).catch((err) => {
+    onSuccess: (res) => {
+      enterApp(res.user, res.settlement).catch((err) => {
         showLogin(err.message || '进入失败，请重试');
       });
     },
@@ -174,8 +252,21 @@ async function logout() {
   showLogin();
 }
 
+window.addEventListener('character:celebrate', (event) => {
+  if (!state.user) return;
+  showCelebrate(event.detail?.message || '太棒啦！');
+});
+
 window.addEventListener('hashchange', () => {
-  if (state.user) handleRoute();
+  if (state.user) {
+    handleRoute().then(() => checkPendingSettlement());
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.user) {
+    checkPendingSettlement();
+  }
 });
 
 window.addEventListener('auth:expired', () => {
@@ -188,7 +279,7 @@ window.addEventListener('auth:expired', () => {
 async function boot() {
   try {
     const res = await api('/auth/me', { silent401: true });
-    await enterApp(res.user);
+    await enterApp(res.user, res.settlement);
   } catch (err) {
     showLogin(err.status === 401 ? '' : '无法连接本地服务，请确认服务已启动');
   }

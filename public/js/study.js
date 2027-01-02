@@ -1,5 +1,7 @@
-import { apiGet, apiPut } from './api.js';
+import { apiGet, apiPost, apiPut } from './api.js';
 import { characterWidget } from './character.js';
+import { applyCoinResult, getLook } from './userState.js';
+import { showSad } from './reactions.js';
 import { focusRecordsHtml } from './components.js';
 import {
   applyPomodoroSettings,
@@ -59,7 +61,7 @@ export async function renderStudy(view, { signal }) {
         <span class="small muted" data-timer-total></span>
       </div>
       <div class="study-figure-row">
-        <div class="study-figure" data-study-figure>${characterWidget(poseFor(snap))}</div>
+        <div class="study-figure" data-study-figure>${characterWidget(poseFor(snap), getLook())}</div>
         <div class="bubble" data-bubble></div>
       </div>
       <div class="timer-digits" data-timer-digits aria-live="off">00:00</div>
@@ -75,7 +77,7 @@ export async function renderStudy(view, { signal }) {
       </div>
       <div class="timer-tips">
         · 番茄工作法：专注一段时间后休息，每完成若干段专注进入一次长休息。<br>
-        · 每一段都需要手动点击开始；只有完整完成的专注段才会写入今日学习记录。<br>
+        · 每一段都需要手动点击开始；完整完成一段专注 +2 金币并写入今日学习记录，中途重置或关闭网页放弃 −1 金币。<br>
         · 暂停或刷新页面会保留进度（刷新后继续走），关闭网页后计时停止，未完成的一段不计入记录。<br>
         · 手机锁屏、切到别的 App 但浏览器未关闭时，会按时间戳继续计时。
       </div>
@@ -106,9 +108,32 @@ export async function renderStudy(view, { signal }) {
 
   let lastKey = '';
   let lastPose = '';
+  let forced = null;
+  let forceTimer = null;
+
+  function setForcedPose(pose, ms) {
+    if (forceTimer) clearTimeout(forceTimer);
+    forced = { pose, until: Date.now() + ms };
+    lastPose = '';
+    lastKey = '';
+    paint();
+    forceTimer = setTimeout(() => {
+      forced = null;
+      lastPose = '';
+      lastKey = '';
+      paint();
+    }, ms);
+  }
+
   function paint() {
     const s = getPomodoroSnapshot();
     if (!s) return;
+    const forcedActive = Boolean(forced && Date.now() < forced.until);
+    const pose = forcedActive ? forced.pose : poseFor(s);
+    if (pose !== lastPose) {
+      lastPose = pose;
+      el.figure.innerHTML = characterWidget(pose, getLook());
+    }
     const key = [
       s.phase,
       s.running ? '1' : '0',
@@ -116,15 +141,10 @@ export async function renderStudy(view, { signal }) {
       s.completedInCycle,
       s.settings.cyclesBeforeLongBreak,
       Math.ceil(s.remainingMs / 1000),
+      forcedActive ? `f:${forced.pose}` : '',
     ].join('|');
     if (key === lastKey) return;
     lastKey = key;
-
-    const pose = poseFor(s);
-    if (pose !== lastPose) {
-      lastPose = pose;
-      el.figure.innerHTML = characterWidget(pose);
-    }
 
     el.digits.textContent = formatRemaining(s.remainingMs);
     const phaseText = s.phase === 'focus' ? '专注时间' : s.phase === 'short' ? '短休息' : '长休息';
@@ -138,7 +158,11 @@ export async function renderStudy(view, { signal }) {
       : s.isIdle
         ? '准备开始，点击下方按钮'
         : '已暂停，点击继续';
-    el.bubble.textContent = bubbleText(s);
+    el.bubble.textContent = forcedActive
+      ? forced.pose === 'sad'
+        ? '呜…这段专注没有完成，扣了 1 枚金币…'
+        : '耶！完成啦，太棒了！'
+      : bubbleText(s);
 
     const cycles = Math.max(1, s.settings.cyclesBeforeLongBreak);
     const done = Math.min(s.completedInCycle, cycles);
@@ -174,6 +198,13 @@ export async function renderStudy(view, { signal }) {
     }
   }
   window.addEventListener('pomodoro:recorded', refreshRecords, { signal });
+  window.addEventListener(
+    'pomodoro:recorded',
+    (event) => {
+      if (event.detail?.coinDelta) setForcedPose('happy', 2600);
+    },
+    { signal },
+  );
 
   el.toggle.addEventListener('click', () => {
     togglePomodoro();
@@ -188,15 +219,25 @@ export async function renderStudy(view, { signal }) {
         title: '重置当前计时',
         message:
           s.phase === 'focus'
-            ? '确定要重置当前番茄钟吗？\n未完成的专注段不会计入学习记录。'
+            ? '确定要重置当前番茄钟吗？\n这段专注没有完成，会扣除 1 枚金币，且不计入学习记录。'
             : '确定要重置当前休息计时吗？',
         confirmText: '重置',
         danger: true,
       });
       if (!ok) return;
     }
-    resetPomodoro();
+    const abandoned = resetPomodoro();
     paint();
+    if (abandoned) {
+      try {
+        const res = await apiPost('/focus/abandon', {});
+        applyCoinResult(res);
+        setForcedPose('sad', 2800);
+        showSad('这段专注没完成，扣了 1 枚金币');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
   });
 }
 
@@ -237,7 +278,7 @@ export async function renderStudySettings(view, { signal }) {
           <strong>番茄钟规则</strong><br>
           · 默认按番茄工作法设置：专注 25 分钟、短休息 5 分钟、长休息 15 分钟，每 4 个番茄后长休息。<br>
           · 每段计时都需要手动点击开始，不会自动进入下一段。<br>
-          · 只有完整完成的专注段才会写入当天学习记录；中途重置或关闭网页不计入。<br>
+          · 完整完成一段专注 +2 金币并写入当天学习记录；中途重置或关闭网页放弃 −1 金币且不计入记录。<br>
           · 暂停时停止计时；刷新页面后按结束时间继续；手机锁屏、切到别的 App 但浏览器未关闭时继续计时。<br>
           · 修改后的时长会用于之后的新一段计时，正在运行的一段保持原有倒计时。
         </div>

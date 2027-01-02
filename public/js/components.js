@@ -1,77 +1,105 @@
 import { apiDelete, apiPatch, apiPost } from './api.js';
 import { characterWidget } from './character.js';
+import { applyCoinResult, getLook } from './userState.js';
 import { confirmModal, escapeHtml, openModal, promptModal, toast, todayStr } from './utils.js';
 
 /* ---------- 计划书 ---------- */
 
-function planBookHtml(book) {
+function planBookHtml(book, date) {
+  const today = todayStr();
+  const locked = date < today;
+  const future = date > today;
+  const canToggle = !locked && !future;
+  const canEdit = !locked;
   const total = book.items.length;
   const done = book.items.filter((it) => it.checked).length;
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+
   const itemsHtml =
     total > 0
       ? book.items
-          .map(
-            (item) => `
-            <li class="plan-item ${item.checked ? 'done' : ''}" data-item-id="${item.id}">
-              <button type="button" class="check-btn ${item.checked ? 'checked' : ''}" data-action="toggle-item"
-                data-id="${item.id}" data-checked="${item.checked ? '1' : '0'}"
-                aria-label="${item.checked ? '取消完成' : '标记完成'}">${item.checked ? '✓' : ''}</button>
-              <span class="plan-item-text" data-action="toggle-item" data-id="${item.id}" data-checked="${
-                item.checked ? '1' : '0'
-              }">${escapeHtml(item.content)}</span>
-              <span class="plan-item-actions">
+          .map((item) => {
+            const attrs = canToggle
+              ? `data-action="toggle-item" data-id="${item.id}" data-checked="${item.checked ? '1' : '0'}"`
+              : 'disabled';
+            const textAttrs = canToggle
+              ? `data-action="toggle-item" data-id="${item.id}" data-checked="${item.checked ? '1' : '0'}"`
+              : '';
+            const actions = canEdit
+              ? `<span class="plan-item-actions">
                 <button type="button" class="pixel-btn pixel-btn-ghost" data-action="edit-item" data-id="${
                   item.id
                 }" title="修改条目">改</button>
                 <button type="button" class="pixel-btn pixel-btn-ghost" data-action="delete-item" data-id="${
                   item.id
                 }" title="删除条目">删</button>
-              </span>
-            </li>`
-          )
+              </span>`
+              : '';
+            return `
+            <li class="plan-item ${item.checked ? 'done' : ''}" data-item-id="${item.id}">
+              <button type="button" class="check-btn ${item.checked ? 'checked' : ''}" ${attrs}
+                aria-label="${item.checked ? '取消完成' : '标记完成'}">${item.checked ? '✓' : ''}</button>
+              <span class="plan-item-text" ${textAttrs}>${escapeHtml(item.content)}</span>
+              ${actions}
+            </li>`;
+          })
           .join('')
-      : '<li class="small muted" style="padding:4px 0;">还没有条目，在下面添加一个吧。</li>';
+      : `<li class="small muted" style="padding:4px 0;">${
+          canEdit ? '还没有条目，在下面添加一个吧。' : '没有条目。'
+        }</li>`;
+
+  const lockBadge = locked
+    ? '<span class="plan-book-lock">已锁定</span>'
+    : future
+      ? '<span class="plan-book-lock future">到当天可勾选</span>'
+      : '';
+  const editButtons = canEdit
+    ? `<button type="button" class="pixel-btn pixel-btn-ghost" data-action="edit-book" data-id="${
+        book.id
+      }" data-title="${escapeHtml(book.title)}">改标题</button>
+          <button type="button" class="pixel-btn pixel-btn-ghost" data-action="delete-book" data-id="${
+            book.id
+          }" data-title="${escapeHtml(book.title)}">删除</button>`
+    : '';
+  const addForm = canEdit
+    ? `<form class="plan-add-row plan-add-form" data-book-id="${book.id}">
+        <input class="pixel-input plan-add-input" type="text" maxlength="300" placeholder="添加一个条目…" autocomplete="off">
+        <button type="submit" class="pixel-btn pixel-btn-sm">＋ 添加</button>
+      </form>`
+    : '';
 
   return `
-    <article class="plan-book" data-book-id="${book.id}">
+    <article class="plan-book ${locked ? 'locked' : ''}" data-book-id="${book.id}">
       <div class="plan-book-head">
         <div class="plan-book-name">${escapeHtml(book.title)}</div>
         <div class="plan-book-meta">
+          ${lockBadge}
           <span class="plan-book-count">${done}/${total}</span>
-          <button type="button" class="pixel-btn pixel-btn-ghost" data-action="edit-book" data-id="${
-            book.id
-          }" data-title="${escapeHtml(book.title)}">改标题</button>
-          <button type="button" class="pixel-btn pixel-btn-ghost" data-action="delete-book" data-id="${
-            book.id
-          }" data-title="${escapeHtml(book.title)}">删除</button>
+          ${editButtons}
         </div>
       </div>
       <div class="plan-progress"><div class="plan-progress-fill" style="width:${percent}%"></div></div>
       <ul class="plan-items">${itemsHtml}</ul>
-      <form class="plan-add-row plan-add-form" data-book-id="${book.id}">
-        <input class="pixel-input plan-add-input" type="text" maxlength="300" placeholder="添加一个条目…" autocomplete="off">
-        <button type="submit" class="pixel-btn pixel-btn-sm">＋ 添加</button>
-      </form>
+      ${addForm}
     </article>`;
 }
 
-export function planBooksHtml(books, emptyText = '这一天还没有计划书。') {
+export function planBooksHtml(books, { date = todayStr(), emptyText = '这一天还没有计划书。' } = {}) {
   if (!books || books.length === 0) {
     return `<div class="empty-box">${escapeHtml(emptyText)}</div>`;
   }
-  return books.map(planBookHtml).join('');
+  return books.map((book) => planBookHtml(book, date)).join('');
 }
 
 /**
  * 渲染并绑定一组计划书。onChange 接收 { focusBookId? } 以便重新渲染后把焦点放回添加框。
  */
-export function renderPlanBooks(container, books, { onChange }) {
+export function renderPlanBooks(container, books, { onChange, date = todayStr() }) {
   if (!container) return;
   if (container._abortController) container._abortController.abort();
   const ac = new AbortController();
   container._abortController = ac;
-  container.innerHTML = planBooksHtml(books);
+  container.innerHTML = planBooksHtml(books, { date });
 
   container.addEventListener(
     'click',
@@ -83,9 +111,17 @@ export function renderPlanBooks(container, books, { onChange }) {
       try {
         if (action === 'toggle-item') {
           const nextChecked = target.dataset.checked !== '1';
-          await apiPatch(`/plan-items/${id}`, { checked: nextChecked });
-          if (nextChecked) {
-            window.dispatchEvent(new CustomEvent('character:celebrate'));
+          const res = await apiPatch(`/plan-items/${id}`, { checked: nextChecked });
+          applyCoinResult(res);
+          if (res.coinDelta > 0) {
+            toast(`完成任务 +${res.coinDelta} 金币`, 'info');
+            window.dispatchEvent(
+              new CustomEvent('character:celebrate', {
+                detail: { source: 'task', message: `完成任务 +${res.coinDelta} 金币` },
+              }),
+            );
+          } else if (res.coinDelta < 0) {
+            toast(`${res.coinDelta} 金币`, 'info');
           }
           onChange({});
         } else if (action === 'edit-item') {
@@ -108,8 +144,13 @@ export function renderPlanBooks(container, books, { onChange }) {
             danger: true,
           });
           if (!ok) return;
-          await apiDelete(`/plan-items/${id}`);
-          toast('条目已删除');
+          const res = await apiDelete(`/plan-items/${id}`);
+          applyCoinResult(res);
+          if (res.coinDelta < 0) {
+            toast(`删除已完成条目 ${res.coinDelta} 金币`, 'info');
+          } else {
+            toast('条目已删除');
+          }
           onChange({});
         } else if (action === 'edit-book') {
           const value = await promptModal({
@@ -129,8 +170,13 @@ export function renderPlanBooks(container, books, { onChange }) {
             danger: true,
           });
           if (!ok) return;
-          await apiDelete(`/plan-books/${id}`);
-          toast('计划书已删除');
+          const res = await apiDelete(`/plan-books/${id}`);
+          applyCoinResult(res);
+          if (res.coinDelta < 0) {
+            toast(`计划书已删除 ${res.coinDelta} 金币`, 'info');
+          } else {
+            toast('计划书已删除');
+          }
           onChange({});
         }
       } catch (err) {
@@ -185,7 +231,7 @@ export function openPlanBookModal({ date, templates, onSaved }) {
     className: 'modal-plan',
     body: `
       <div class="plan-modal-char">
-        <div class="plan-char-figure">${characterWidget('thinking')}</div>
+        <div class="plan-char-figure">${characterWidget('thinking', getLook())}</div>
         <div class="plan-char-bubble">嗯…想一想，
 今天要完成些什么呢？</div>
       </div>
